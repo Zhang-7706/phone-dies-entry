@@ -1,43 +1,46 @@
-// Phone Dies at 1%: One-Line Joke Contest.
+// Entry for "Phone Dies at 1%: One-Line Joke Contest".
 //
-// A tiny program whose whole job is to hand in one funny line about
-// the moment a phone gives up at 1% battery. The joke is the goodbye
-// text that never makes it: the phone dies mid-word, so the narrator's
-// official last words on record are a typo — and the typo is the
-// punchline, because everyone reading it knows exactly what it meant.
+// The joke: a phone runs out of charge at 1% while its owner is
+// typing a farewell text. The message is cut off mid-word, so the
+// last sentence ever recorded from them ends in a typo — and the
+// typo lands because the reader fills in the missing letter without
+// being told to. One line, no setup beyond the line itself.
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-const LAST_WORDS =
+// The line, exactly as it must be handed in. Every character
+// matters here, including the em dash and the two apostrophes.
+const ONE_LINER =
   "My phone died at 1% mid-text, so my last words on record are now 'tell mum I love he' — and honestly, she knows what I meant.";
 
-// The sealed gate takes UTF-8 text of 1 to 140 characters, nothing
-// blank. Refuse to hand in a line that cannot pass it.
-function assertGateOk(line: string): void {
-  const length = [...line].length;
-  if (length < 1 || length > 140) {
-    throw new Error(`line is ${length} characters; the gate needs 1-140`);
+// The competition gate only accepts UTF-8 text between 1 and 140
+// characters, and it must contain something other than whitespace.
+// Measure in code points (Array.from) so the em dash counts once.
+function assertWithinGate(text: string): number {
+  if (text.trim() === '') {
+    throw new Error('entry text is empty or whitespace only');
   }
-  if (line.trim().length === 0) {
-    throw new Error('line is blank-only; the gate rejects it');
+  const size = Array.from(text).length;
+  if (size < 1 || size > 140) {
+    throw new Error(`entry text is ${size} characters, outside the 1-140 gate`);
   }
+  return size;
 }
 
-function handIn(outDir: string): void {
-  assertGateOk(LAST_WORDS);
-  if (!existsSync(outDir)) {
-    mkdirSync(outDir, { recursive: true });
-  }
-  writeFileSync(join(outDir, 'entry.txt'), LAST_WORDS, 'utf8');
+// Write the line to entry.txt inside the given directory, creating
+// the directory first when it does not exist yet.
+function handIn(directory: string): void {
+  assertWithinGate(ONE_LINER);
+  mkdirSync(directory, { recursive: true });
+  writeFileSync(resolve(directory, 'entry.txt'), ONE_LINER, { encoding: 'utf8' });
 }
 
-// The grader mounts its output directory; fall back to /output.
-const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-handIn(outDir);
+const mountedDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+handIn(mountedDir);
 
-// Keep a local copy beside the program too, in case grading reads
-// the repo's own output folder instead of the mounted one.
-if (outDir !== 'output') {
+// Also leave a copy in the repo's own output/ folder, unless the
+// mounted directory already is that folder (same resolved path).
+if (resolve(mountedDir) !== resolve('output')) {
   handIn('output');
 }
